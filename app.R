@@ -98,23 +98,32 @@ state_lookup <- tibble(
 #
 # 1a. Uncomment and load the CSVs you plan to use from `data/`:
 # --- YOUR CODE HERE (STEP 1a: Load CSVs from data/) --------------------------
-# qcew_raw <- read_csv(
-#   "data/bls_qcew_county.csv",
-#   col_types = cols(area_fips = col_character(), industry_code = col_character(), .default = col_guess()),
-#   show_col_types = FALSE
-# )
-# ts_raw   <- read_csv("data/bls_timeseries.csv", show_col_types = FALSE)
-# oews_nat <- read_csv(
-#   "data/bls_oews_national.csv",
-#   col_types = cols(area = col_character(), occ_code = col_character(), .default = col_guess()),
-#   show_col_types = FALSE
-# )
-# oews_msa <- read_csv(
-#   "data/bls_oews_msa.csv",
-#   col_types = cols(area = col_character(), occ_code = col_character(), .default = col_guess()),
-#   show_col_types = FALSE
-# )
+qcew_raw <- read_csv(
+  "data/bls_qcew_county.csv",
+  col_types = cols(area_fips = col_character(), industry_code = col_character(), .default = col_guess()),
+  show_col_types = FALSE
+)
+ts_raw   <- read_csv("data/bls_timeseries.csv", show_col_types = FALSE)
+oews_nat <- read_csv(
+  "data/bls_oews_national.csv",
+  col_types = cols(area = col_character(), occ_code = col_character(), .default = col_guess()),
+  show_col_types = FALSE
+)
+oews_msa <- read_csv(
+  "data/bls_oews_msa.csv",
+  col_types = cols(area = col_character(), occ_code = col_character(), .default = col_guess()),
+  show_col_types = FALSE
+)
 
+qcew_benchmark <- read_csv(
+  "data/bls_qcew_benchmark.csv",
+  col_types = cols(
+    area_fips = col_character(),
+    industry_code = col_character(),
+    .default = col_guess()
+  ),
+  show_col_types = FALSE
+)
 
 # --- END STEP 1a -------------------------------------------------------------
 
@@ -129,11 +138,186 @@ state_lookup <- tibble(
 #     quits_to_layoffs, workers_per_estab, spread_ratio, pay_skew, Metro Pay Premium)
 # --- YOUR CODE HERE (STEP 1b: Clean, Audit & Engineer Features) --------------
 
+# Audit missing values before cleaning
+missing_audit <- function(df, dataset_name) {
+  tibble(
+    dataset = dataset_name,
+    variable = names(df),
+    missing = colSums(is.na(df)),
+    missing_pct = round(
+      100 * colSums(is.na(df)) / nrow(df), 2
+    )
+  )
+}
+
+audit_summary <- bind_rows(
+  missing_audit(qcew_raw, "QCEW County"),
+  missing_audit(ts_raw, "Time Series"),
+  missing_audit(oews_nat, "OEWS National"),
+  missing_audit(oews_msa, "OEWS Metro")
+)
+
+# Inspect October 2025 gaps and BLS footnotes
+october_gaps <- ts_raw |>
+  filter(as.Date(date) == as.Date("2025-10-01")) |>
+  select(metric, date, value, footnotes)
+
+# Clean county-level employment and wage data
+qcew_clean <- qcew_raw |>
+  mutate(
+    state_fips = str_sub(area_fips, 1, 2),
+    qtr = as.character(qtr)
+  ) |>
+  filter(
+    str_detect(area_fips, "^[0-9]{5}$"),
+    !str_detect(area_fips, "(000|999)$"),
+    state_fips <= "56",
+    state_fips %in% state_lookup$state_fips,
+    annual_avg_emplvl > 0,
+    annual_avg_estabs > 0,
+    annual_avg_wkly_wage > 0
+  ) |>
+  left_join(state_lookup, by = "state_fips") |>
+  mutate(
+    industry_clean = str_replace_all(
+      industry_label, "_", " "
+    ),
+    workers_per_estab =
+      annual_avg_emplvl / annual_avg_estabs,
+    log_employment = log(annual_avg_emplvl),
+    log_workplace_size = log(workers_per_estab)
+  )
+
+# Clean occupational wage data
+clean_oews <- function(df) {
+  df |>
+    filter(o_group == "detailed") |>
+    mutate(
+      soc_group = str_sub(occ_code, 1, 2),
+      occupation_clean = str_remove(
+        occ_title, ", All Other$"
+      ),
+      spread_ratio = if_else(
+        a_pct10 > 0 & a_pct90 > 0,
+        a_pct90 / a_pct10,
+        NA_real_
+      ),
+      pay_gap = if_else(
+        a_pct10 > 0 & a_pct90 > 0,
+        a_pct90 - a_pct10,
+        NA_real_
+      ),
+      pay_skew = if_else(
+        a_median > 0 & a_mean > 0,
+        (a_mean - a_median) / a_median,
+        NA_real_
+      )
+    )
+}
+
+oews_nat_clean <- clean_oews(oews_nat)
+
+oews_msa_clean <- clean_oews(oews_msa)
+
+# Minimum employment cutoff for metro analysis
+oews_msa_analysis <- oews_msa_clean |>
+  filter(tot_emp >= 500)
+
+# Employment cutoff for charts and modeling
+qcew_analysis <- qcew_clean |>
+  filter(annual_avg_emplvl >= 50)
+
+# Compare metro wages with national occupation wages
+national_medians <- oews_nat_clean |>
+  filter(a_median > 0) |>
+  select(
+    occ_code,
+    national_median = a_median
+  )
+
+metro_pay <- oews_msa_analysis |>
+  filter(a_median > 0) |>
+  inner_join(national_medians, by = "occ_code") |>
+  mutate(
+    metro_pay_premium =
+      100 * (a_median - national_median) /
+      national_median
+  )
+
+
+# Clean monthly time-series data
+# Preserve missing observations rather than
+# inventing values for October 2025
+
+ts_clean <- ts_raw |>
+  mutate(
+    date = as.Date(date),
+    month_label = factor(
+      format(date, "%b"),
+      levels = month.abb,
+      ordered = TRUE
+    )
+  ) |>
+  arrange(metric, date)
+
+# Match observations to the same month last year
+ts_previous <- ts_clean |>
+  transmute(
+    series_id,
+    year = year + 1,
+    month,
+    previous_value = value
+  )
+
+ts_clean <- ts_clean |>
+  left_join(
+    ts_previous,
+    by = c("series_id", "year", "month")
+  ) |>
+  mutate(
+    yoy_pct = if_else(
+      previous_value > 0,
+      100 * (value / previous_value - 1),
+      NA_real_
+    )
+  )
+
+
+# Record how many observations remain after cleaning
+cleaning_summary <- tibble(
+  Dataset = c(
+    "QCEW County",
+    "QCEW Analysis (50+ employees)",
+    "OEWS National",
+    "OEWS Metro",
+    "OEWS Metro (500+ employees)",
+    "Time Series"
+  ),
+  Original_Rows = c(
+    nrow(qcew_raw),
+    nrow(qcew_raw),
+    nrow(oews_nat),
+    nrow(oews_msa),
+    nrow(oews_msa),
+    nrow(ts_raw)
+  ),
+  Cleaned_Rows = c(
+    nrow(qcew_clean),
+    nrow(qcew_analysis),
+    nrow(oews_nat_clean),
+    nrow(oews_msa_clean),
+    nrow(oews_msa_analysis),
+    nrow(ts_clean)
+  )
+) |>
+  mutate(
+    Removed_Rows = Original_Rows - Cleaned_Rows
+  )
 
 # --- END STEP 1b -------------------------------------------------------------
 
 # TODO: Replace with real dropdown choices from your cleaned dataset (e.g., sort(unique(qcew_clean$industry_clean)))
-filter_choices <- c("TODO: Load your data in STEP 1")
+filter_choices <- sort(unique(qcew_clean$industry_clean))
 
 # ==============================================================================
 # TODO (STEP 2): RUN YOUR STATISTICAL HYPOTHESIS TEST (Task 5A)
@@ -146,7 +330,28 @@ filter_choices <- c("TODO: Load your data in STEP 1")
 #   my_test <- aov(your_outcome ~ your_group, data = your_clean_df)  # or t.test / chisq.test / cor.test
 #   my_test_summary <- broom::tidy(my_test)
 # --- YOUR CODE HERE (STEP 2: Statistical Hypothesis Test) --------------------
+# Exclude the aggregate industry category
 
+test_data <- qcew_analysis |>
+  filter(
+    industry_clean != "Total All Industries",
+    !is.na(annual_avg_wkly_wage)
+  )
+
+# ANOVA: Compare weekly wages across industries
+my_test <- aov(
+  annual_avg_wkly_wage ~ industry_clean,
+  data = test_data
+)
+
+# Create statistical test summary
+my_test_summary <- broom::tidy(my_test)
+
+#Since the p-value is smaller than 0.05, we reject the null hypothesis under the standard ANOVA assumptions.
+# The ANOVA results suggest that average weekly wages differ significantly across industries. 
+# At least one of the six industries has a different mean weekly wage.
+# Note that the p-value displayed as 0 is due to numerical precision, not an actual zero probability. 
+# We should also acknowledge that observations from the same county may not be independent.
 
 # --- END STEP 2 --------------------------------------------------------------
 
