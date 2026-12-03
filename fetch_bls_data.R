@@ -138,12 +138,12 @@ qcew_industries <- c(
   "10"    = "Total_All_Industries",
   "44_45" = "Retail_Trade",
   "51"    = "Information_Tech_Media",
-  "62"    = "Healthcare_Social_Assistance"
+  "62"    = "Healthcare_Social_Assistance",
   # Optional additional sectors - uncomment any you want to include:
-  # , "31_33" = "Manufacturing"
+  "31_33" = "Manufacturing",
   # , "72"    = "Accommodation_Food_Services"
-  # , "52"    = "Finance_Insurance"
-  # , "54"    = "Professional_Scientific_Tech_Services"
+  "52"    = "Finance_Insurance",
+  "54"    = "Professional_Scientific_Tech_Services"
   # , "21"    = "Mining_Oil_Gas_Extraction"
   # , "23"    = "Construction"
   # , "48_49" = "Transportation_Warehousing"
@@ -206,6 +206,44 @@ qcew_df <- fetch_qcew_counties(year = 2024, quarter = "a")
 write_csv(qcew_df, "data/bls_qcew_county.csv")
 message(sprintf("Saved data/bls_qcew_county.csv (%d rows)", nrow(qcew_df)))
 
+# Official national benchmarks for Task 3
+qcew_benchmarks <- map(
+  names(qcew_industries), function(code) {
+    
+    url <- sprintf(
+      "https://data.bls.gov/cew/data/api/2024/a/industry/%s.csv",
+      code
+    )
+    
+    df <- read_csv(
+      resp_body_string(
+        request(url) |>
+          req_user_agent(BLS_USER_AGENT) |>
+          req_timeout(60) |>
+          req_retry(max_tries = 3) |>
+          req_perform()
+      ),
+      col_types = cols(
+        area_fips = col_character(),
+        industry_code = col_character()
+      ),
+      show_col_types = FALSE
+    )
+    
+    df |>
+      filter(
+        area_fips == "US000",
+        own_code == ifelse(code == "10", 0, 5),
+        agglvl_code == ifelse(code == "10", 10, 14)
+      ) |>
+      mutate(industry_label = qcew_industries[[code]])
+  }
+) |> list_rbind()
+
+write_csv(
+  qcew_benchmarks,
+  "data/bls_qcew_benchmark.csv"
+)
 
 # ==============================================================================
 # 3. OEWS: Occupation Wages & Percentiles (Metro Areas & National)
@@ -259,6 +297,7 @@ message(sprintf("Saved data/bls_oews_msa.csv (%d rows)", nrow(oews_msa)))
 oews_nat <- fetch_oews_zip("24", "nat")
 write_csv(oews_nat, "data/bls_oews_national.csv")
 message(sprintf("Saved data/bls_oews_national.csv (%d rows)", nrow(oews_nat)))
+
 
 # ------------------------------------------------------------------------------
 # Optional extra datasets - uncomment any lines below to download:
