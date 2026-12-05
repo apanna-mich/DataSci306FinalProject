@@ -675,7 +675,13 @@ ui <- dashboardPage(
           box(
             title = "Engineered Features Summary (Task 2)",
             status = "success", solidHeader = TRUE, width = 6,
-            p("TODO: List the derived features you created (e.g., Real_Wage, workers_per_estab, spread_ratio, Metro Pay Premium)."),
+            p("TODO: List the derived features you created (e.g., Real_Wage, workers_per_estab, spread_ratio, Metro Pay Premium).
+              We created several derived features to support our analysis, 
+               including workers per establishment, log employment, log 
+               workplace size, occupational wage spread ratios, wage gaps, 
+               pay skew, metropolitan pay premiums, and year-over-year 
+               percentage changes. These features help us compare wages 
+               across industries, occupations, geographic locations, and time."),
             tableOutput("features_table")
           )
         )
