@@ -660,8 +660,7 @@ ui <- dashboardPage(
           box(
             title = "Data Cleaning & Audit Summary (Task 2)",
             status = "warning", solidHeader = TRUE, width = 6,
-            p("TODO: Summarize how you handled missing values (e.g., 2025-10-01 NAs or OEWS suppression), non-county 000/999 rows, territories, and o_group filtering.
-              We audited missing values across all four datasets before 
+            p("We audited missing values across all four datasets before 
                cleaning. Missing October 2025 observations were retained 
                rather than replaced with zeros. Non-county records and 
                territories were removed from QCEW data. OEWS data were 
@@ -675,8 +674,7 @@ ui <- dashboardPage(
           box(
             title = "Engineered Features Summary (Task 2)",
             status = "success", solidHeader = TRUE, width = 6,
-            p("TODO: List the derived features you created (e.g., Real_Wage, workers_per_estab, spread_ratio, Metro Pay Premium).
-              We created several derived features to support our analysis, 
+            p("Derived features: We created several derived features to support our analysis, 
                including workers per establishment, log employment, log 
                workplace size, occupational wage spread ratios, wage gaps, 
                pay skew, metropolitan pay premiums, and year-over-year 
