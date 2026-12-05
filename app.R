@@ -639,9 +639,11 @@ ui <- dashboardPage(
             p("TODO: Briefly state your Task 1 Focus Area (e.g., Wages/Inflation/Turnover, Industry Spotlight, Geographic Divide, or Career Earnings) and which 2+ BLS datasets you are analyzing.",
               style = "color: #4a5568;"),
             tags$ol(
-              tags$li("TODO: Research Question 1..."),
-              tags$li("TODO: Research Question 2..."),
-              tags$li("TODO: Research Question 3...")
+              tags$li("How do average weekly wages differ across industries and geographic regions?"),
+              tags$li("How do employment-weighted wages compare with typical county wages across industries?"),
+              tags$li("How do occupational wages in metropolitan areas compare with national wages?"),
+              tags$li("How has wage growth compared with inflation over time?"),
+              tags$li("How are industry and workplace size associated with county-level weekly wages?")
             )
           )
         ),
