@@ -660,7 +660,16 @@ ui <- dashboardPage(
           box(
             title = "Data Cleaning & Audit Summary (Task 2)",
             status = "warning", solidHeader = TRUE, width = 6,
-            p("TODO: Summarize how you handled missing values (e.g., 2025-10-01 NAs or OEWS suppression), non-county 000/999 rows, territories, and o_group filtering."),
+            p("TODO: Summarize how you handled missing values (e.g., 2025-10-01 NAs or OEWS suppression), non-county 000/999 rows, territories, and o_group filtering.
+              We audited missing values across all four datasets before 
+               cleaning. Missing October 2025 observations were retained 
+               rather than replaced with zeros. Non-county records and 
+               territories were removed from QCEW data. OEWS data were 
+               filtered to detailed occupations to avoid double counting. 
+               Missing wage observations were excluded from calculations 
+               that required those values. We applied minimum employment 
+               thresholds of 50 workers for county analysis and 500 workers 
+               for metropolitan analysis."),
             tableOutput("audit_table")
           ),
           box(
