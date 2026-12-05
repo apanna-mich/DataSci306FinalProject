@@ -376,13 +376,37 @@ ui <- dashboardPage(
 
     # --- Sidebar Filters for Tab 2 (Charts) ---
     # TODO (STEP 4A): Customize these inputs to match your chosen focus area & charts
+    
     conditionalPanel(
       condition = "input.tabs == 'charts'",
       div(
         class = "sidebar-filter-card",
-        div(class = "sidebar-card-title", icon("sliders-h"), " Chart Filters"),
-        selectInput("selected_industry", "Category / Sector Filter", choices = filter_choices),
-        sliderInput("min_emp", "Minimum County Employment", min = 0, max = 5000, value = 50, step = 50)
+        div(class = "sidebar-card-title",
+            icon("sliders-h"), "Chart Filters"),
+        
+        selectInput(
+          "selected_industry",
+          "Select Industry",
+          choices = filter_choices,
+          selected = "Manufacturing"
+        ),
+        
+        selectInput(
+          "selected_region",
+          "Select Geographic Region",
+          choices = c("All Regions", "Midwest", 
+                      "Northeast", "South", "West"),
+          selected = "All Regions"
+        ),
+        
+        sliderInput(
+          "min_emp",
+          "Minimum County Employment",
+          min = 50,
+          max = 5000,
+          value = 50,
+          step = 50
+        )
       )
     ),
 
