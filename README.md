@@ -134,7 +134,7 @@ Planned visualizations:
 - [x] Step 2: Statistical hypothesis testing
 - [x] Step 3: Overview UI
 - [x] Step 4A: Interactive sidebar filter UI
-- [ ] Step 4B: Visualizations
+- [x] Step 4B: Visualizations
 - [ ] Step 5: Regression and predictor UI
 - [ ] Step 6: Server implementation
 - [ ] Weighted vs. unweighted wage investigation
