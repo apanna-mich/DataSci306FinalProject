@@ -314,10 +314,15 @@ cleaning_summary <- tibble(
     Removed_Rows = Original_Rows - Cleaned_Rows
   )
 
+#occupation choices for chart 6
+occupation_choices <- metro_pay |>
+  distinct(occ_code, occupation_clean) |>
+  arrange(occupation_clean)
 # --- END STEP 1b -------------------------------------------------------------
 
 # TODO: Replace with real dropdown choices from your cleaned dataset (e.g., sort(unique(qcew_clean$industry_clean)))
-filter_choices <- sort(unique(qcew_clean$industry_clean))
+#moved to line 348 because test_data is defined after this line
+#filter_choices <- sort(unique(test_data$industry_clean))
 
 # ==============================================================================
 # TODO (STEP 2): RUN YOUR STATISTICAL HYPOTHESIS TEST (Task 5A)
@@ -346,6 +351,7 @@ my_test <- aov(
 
 # Create statistical test summary
 my_test_summary <- broom::tidy(my_test)
+filter_choices <- sort(unique(test_data$industry_clean))
 
 #Since the p-value is smaller than 0.05, we reject the null hypothesis under the standard ANOVA assumptions.
 # The ANOVA results suggest that average weekly wages differ significantly across industries. 
@@ -353,6 +359,31 @@ my_test_summary <- broom::tidy(my_test)
 # Note that the p-value displayed as 0 is due to numerical precision, not an actual zero probability. 
 # We should also acknowledge that observations from the same county may not be independent.
 
+#Task3: verifying county-weighted wages against national BLS totals
+national_comparison <- qcew_clean |>
+  filter(industry_clean != "Total All Industries") |>
+  group_by(industry_code, industry_clean) |>
+  summarise(
+    county_weighted_wage = weighted.mean(
+      annual_avg_wkly_wage,
+      annual_avg_emplvl
+    ),
+    .groups = "drop"
+  ) |>
+  left_join(
+    qcew_benchmark |>
+      filter(area_fips == "US000") |>
+      select(
+        industry_code,
+        national_wage = annual_avg_wkly_wage
+      ),
+    by = "industry_code"
+  ) |>
+  mutate(
+    difference_pct = 100 * 
+      (county_weighted_wage - national_wage) /
+      national_wage
+  )
 # --- END STEP 2 --------------------------------------------------------------
 
 
@@ -726,57 +757,126 @@ ui <- dashboardPage(
         # Chart 1 + Task 3 Summary Table
         fluidRow(
           box(
-            title = "Chart 1 (Task 3 - Weighted vs. Unweighted): e.g., Violin + Boxplot + Weighted Mean",
+            title = "Chart 1: Typical County vs Typical Worker",
             status = "primary", solidHeader = TRUE, width = 7,
-            plotOutput("chart_1", height = 340),
-            p(tags$b("Insight: "), "TODO: Explain what Chart 1 reveals and note your BLS US000 verification check.", style = "margin-top: 8px; color: #4a5568;")
+            plotOutput("chart_1", height = 400),
+            p(tags$b("Insight: "), 
+              "In our first analysis, employment-weighted wages were higher
+              than median county wages across all six industries. Finance and
+              insurance had the largest gap (33%), followed by professional, 
+              scientific and technical services (26.3%). This suggests that
+              emplyment could be concentrated in higher-paying counties. Our
+              national weighted wage estimates were within 2.5% of official
+               BLS US000 benchmarks across all six industries.",
+              style = "margin-top: 8px; color: #4a5568;") 
           ),
           box(
             title = "Task 3 Summary Table (Typical County vs. Typical Worker)",
             status = "info", solidHeader = TRUE, width = 5,
-            tableOutput("task3_table")
+            tableOutput("task3_table"),
+            tags$hr(),
+            h4("Official BLS National Benchmark"),
+            tableOutput("benchmark_table"),
+            p(
+              "National comparisons use cleaned county data
+              without the interactive employment or regional filters. 
+              Differences may reflect suppressed county records 
+              and geographic coverage."
+            )
           )
         ),
 
         # Charts 2 & 3
         fluidRow(
           box(
-            title = "Chart 2: TODO (e.g., Indexed Line or Histogram + Density)",
+            title = "Chart 2: Wage Growth vs Inflation",
             status = "primary", solidHeader = TRUE, width = 6,
+            sliderInput(
+              "year_range",
+              "Select Year Range",
+              min = 2016,
+              max = 2025,
+              value = c(2016, 2025),
+              step = 1,
+              sep = ""
+            ),
             plotOutput("chart_2", height = 330),
-            p(tags$b("Insight: "), "TODO: Write your plain-English insight for Chart 2.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Insight: "), 
+              "Wage growth was generally higher than inflation before 2020.
+              But inflation rose rapidly between 2021-2022, peaking at
+              around 9% in 2022 and outpacing wage growth. This suggests a 
+               decline in workers' purchasing power during this period. 
+               From late 2023 to 2025, wage growth generally exceeded inflation again,
+              which suggested an improvement in purchasing power.", 
+              style = "margin-top: 8px; color: #4a5568;")
           ),
           box(
-            title = "Chart 3: TODO (e.g., Calendar Heatmap or Faceted Small Multiples)",
+            title = "Chart 3: County Weekly Wage Distribution",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("chart_3", height = 330),
-            p(tags$b("Insight: "), "TODO: Write your plain-English insight for Chart 3.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Insight: "), 
+              "Manufacturing wages show a right-skewed distribution and most
+              counties are concentrated around the median. A small number of
+              counties have much higher weekly wages, showing there is 
+              geographic variation in pay even within the same industry.", 
+              style = "margin-top: 8px; color: #4a5568;")
           )
         ),
 
         # Charts 4 & 5
         fluidRow(
           box(
-            title = "Chart 4: TODO (e.g., Dumbbell Range Plot or Horizontal Bar Chart)",
+            title = "Chart 4: Average Weekly Wages by Industry",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("chart_4", height = 330),
-            p(tags$b("Insight: "), "TODO: Write your plain-English insight for Chart 4.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Insight: "), 
+              "Under our first nationwide selection, Information
+              Tech Media had the highest employment-weighted weekly
+              wage ($3,412), followed by Finance Insurance ($2,820).
+              Retail Trade had the lowest weekly wage ($799).
+              The highest-paying industry earned more than 4x
+              the weighted average wage of the lowest-paying industry,
+              showing substantial wage differences across industries.",
+              style = "margin-top: 8px; color: #4a5568;")
           ),
           box(
-            title = "Chart 5: TODO (e.g., Scatter / Bubble Plot or State Density)",
+            title = "Chart 5: Workplace Size vs Weekly Wages",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("chart_5", height = 330),
-            p(tags$b("Insight: "), "TODO: Write your plain-English insight for Chart 5.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Insight: "), 
+              "Manufacturing shows a modest positive association between
+              average workplace size and weekly wages. But considerable wage
+              variation exists among counties with similar workplace sizes,
+              showing that other factors also contribute to wage differences.
+              This relationship demonstrates association rather than causation", 
+              style = "margin-top: 8px; color: #4a5568;")
           )
         ),
 
         # Chart 6
         fluidRow(
           box(
-            title = "Chart 6: TODO (e.g., Choropleth Map, Treemap, or Beeswarm Plot)",
+            title = "Chart 6: Metropolitan vs National Occupational Pay",
             status = "primary", solidHeader = TRUE, width = 12,
-            plotOutput("chart_6", height = 340),
-            p(tags$b("Insight: "), "TODO: Write your plain-English insight for Chart 6.", style = "margin-top: 8px; color: #4a5568;")
+            selectInput(
+              "selected_occupation",
+              "Select Occupation",
+              choices = setNames(
+                occupation_choices$occ_code,
+                occupation_choices$occupation_clean
+              ),
+              selected = occupation_choices$occ_code[1]
+            ),
+            plotOutput("chart_6", height = 500),
+            p(tags$b("Insight: "), 
+              "For accountants and auditors, San Jose has the highest
+              metropolitan pay premium, with median annual wages approximately
+              49% above the national occupational median. San Francisco and 
+              New York follow with premiums of approximately 29%. These
+              differences show geographic variation in wages in the same
+              occupation. But, these comparisons don't account for differences
+              in local cost of living.", 
+              style = "margin-top: 8px; color: #4a5568;")
           )
         )
       ),
@@ -895,39 +995,349 @@ server <- function(input, output, session) {
   }, striped = TRUE, width = "100%")
 
   # --- TAB 2 OUTPUTS (Interactive Explorer, Task 3 & 6+ Charts) --------------
-  # TODO: Create a reactive() that filters your cleaned dataset using input$selected_industry / input$min_emp
-  # filtered_data <- reactive({ ... })
+  filtered_data <- reactive({
+    df <- test_data |>
+      filter(
+        annual_avg_emplvl >= input$min_emp
+      )
+    
+    if(input$selected_region != "All Regions") {
+      df <- df |>
+        filter(region == input$selected_region)
+    }
+    df
+  })
+  
+  selected_data <- reactive({
+    filtered_data() |>
+      filter(
+        industry_clean == input$selected_industry
+      )
+  })
+  
+  weighted_summary <- reactive({
+    filtered_data() |>
+      group_by(industry_clean) |>
+      summarise(
+        county_median = median(annual_avg_wkly_wage),
+        weighted_wage = weighted.mean(
+          annual_avg_wkly_wage,
+          annual_avg_emplvl
+        ),
+        .groups = "drop"
+      ) |>
+      mutate(
+        gap_pct = 100 * (weighted_wage - county_median) /
+          county_median
+      ) |>
+      arrange(desc(gap_pct))
+  })
 
   output$kpi_total_emp <- renderValueBox({
-    # TODO: Compute a dynamic summary KPI from your reactive filtered dataset
-    valueBox("TODO", "Active Selection KPI 1", color = "light-blue", width = NULL)
+    total_emp <- sum(
+      selected_data()$annual_avg_emplvl,
+      na.rm = TRUE
+    )
+    
+    valueBox(
+      comma(total_emp),
+      "Total Employment",
+      color = "light-blue",
+      width = NULL
+    )
   })
+  
   output$kpi_weighted_avg <- renderValueBox({
-    # TODO (Task 3): Compute your weighted average here (e.g., employment-weighted wage or workplace size)
-    valueBox("TODO", "Weighted Average (Task 3)", color = "teal", width = NULL)
+    df <- selected_data()
+    
+    weighted_wage <- weighted.mean(
+      df$annual_avg_wkly_wage,
+      df$annual_avg_emplvl,
+      na.rm = TRUE
+    )
+    
+    valueBox(
+      if (nrow(df) == 0) "N/A" else dollar(weighted_wage),
+      "Employement Weighted Weekly Wage",
+      color = "teal", 
+      width = NULL
+      )
   })
+  
   output$kpi_unweighted_med <- renderValueBox({
     # TODO (Task 3): Compute your unweighted geographic median here
-    valueBox("TODO", "Unweighted Median (Task 3)", color = "purple", width = NULL)
+    df <- selected_data()
+    median_wage <- median(
+      df$annual_avg_wkly_wage,
+      na.rm = TRUE
+    )
+    valueBox(
+      if(nrow(df) == 0) "N/A" else dollar(median_wage),
+      "Median County Weekly Wage",
+      color = "purple", 
+      width = NULL
+    )
   })
 
   output$task3_table <- renderTable({
-    # TODO (Task 3): Group by industry/category and compute unweighted median, weighted average, and % gap
-    tibble(
-      Group = "TODO: Group by industry or category",
-      `Unweighted Median` = "TODO",
-      `Weighted Average`  = "TODO",
-      `Gap (%)`           = "TODO"
+    weighted_summary() |>
+      transmute(
+        Industry = industry_clean,
+        'County Median' = dollar(county_median),
+        'Weighted Wage' = dollar(weighted_wage),
+        'Gap (%)' = round(gap_pct, 1)
     )
+  }, striped = TRUE, width = "100%")
+  
+  output$benchmark_table <- renderTable({
+    national_comparison |>
+      transmute(
+        Industry = industry_clean,
+        'County Weighted' = dollar(county_weighted_wage),
+        'BLS National' = dollar(national_wage),
+        'Difference (%)' = round(difference_pct, 2)
+      )
   }, striped = TRUE, width = "100%")
 
   # TODO: Replace each placeholder_plot(...) below with your real ggplot2 charts!
-  output$chart_1 <- renderPlot({ placeholder_plot("TODO: Add Chart 1 (e.g., Violin + Boxplot + Weighted Mean)") }, res = 96)
-  output$chart_2 <- renderPlot({ placeholder_plot("TODO: Add Chart 2 (e.g., Indexed Line or Histogram + Density)") }, res = 96)
-  output$chart_3 <- renderPlot({ placeholder_plot("TODO: Add Chart 3 (e.g., Calendar Heatmap or Faceted Small Multiples)") }, res = 96)
-  output$chart_4 <- renderPlot({ placeholder_plot("TODO: Add Chart 4 (e.g., Dumbbell Range or Horizontal Bar Chart)") }, res = 96)
-  output$chart_5 <- renderPlot({ placeholder_plot("TODO: Add Chart 5 (e.g., Scatter / Bubble Plot or State Density)") }, res = 96)
-  output$chart_6 <- renderPlot({ placeholder_plot("TODO: Add Chart 6 (e.g., Choropleth Map, Treemap, or Beeswarm Plot)") }, res = 96)
+  output$chart_1 <- renderPlot({ 
+    df <- filtered_data()
+    
+    validate(
+      need(nrow(df) > 0, "No data matches the selected filters.")
+    )
+    ggplot(
+      df,
+      aes(
+        x = industry_clean,
+        y = annual_avg_wkly_wage
+      )
+    ) + 
+      geom_boxplot(
+        fill = "#93C5FD",
+        alpha = 0.7,
+        outlier.alpha = 0.2
+      ) +
+      geom_point(
+        data = weighted_summary(),
+        aes(
+          y = weighted_wage,
+          color = "Employment-weighted mean"
+        ),
+        size = 3
+      ) +
+      scale_color_manual(
+        values = c("Employment-weighted mean" = "#DC2626"),
+        name = NULL
+      ) +
+      scale_y_continuous(labels = dollar) +
+      coord_flip() +
+      labs(
+        title = "County Weekly Wages by Industry",
+        subtitle = "County wage distributions vs. weighted means",
+        x = "Industry",
+        y = "Average weekly wage ($)",
+        caption = "Source: U.S. Bureau of Labor Statistics"
+      ) +
+      theme_bls()
+    }, res = 96)
+  
+  output$chart_2 <- renderPlot({ 
+    df <- ts_clean |>
+      filter(
+        metric %in% c(
+          "CPI_All_Items",
+          "Avg_Hourly_Earnings_Private"
+        ),
+        year >= input$year_range[1],
+        year <= input$year_range[2]
+      ) |>
+      mutate(
+        indicator = recode(
+          metric,
+          "CPI_All_Items" = "Inflation",
+          "Avg_Hourly_Earnings_Private" = "Wage Growth"
+        )
+      ) |>
+      arrange(indicator, date)
+    ggplot(df, aes(x = date, y = yoy_pct, color = indicator)) +
+      geom_line(linewidth = 1) +
+      geom_hline(
+        yintercept = 0,
+        linetype = "dashed",
+        color = "gray"
+      ) +
+      scale_color_manual(
+        values = c(
+          "Inflation" = "#DC2626",
+          "Wage Growth" = "#2563EB"
+        ),
+        name = NULL
+      ) +
+      scale_y_continuous(
+        labels = label_number(suffix = "%")
+      ) +
+      labs(
+        title = "Wage Growth vs Inflation",
+        subtitle = "Year-over-year percentage changes",
+        x = "Year",
+        y = "Annual Change (%)",
+        caption = "Source: U.S. Bureau of Labor Statistics"
+      ) +
+      theme_bls()
+    }, res = 96)
+  output$chart_3 <- renderPlot({
+    df <- selected_data()
+    validate(
+      need(nrow(df) > 0, "No data matches the selected filters.")
+    )
+    ggplot(df, aes(x = annual_avg_wkly_wage)) +
+      geom_histogram(
+        bins = 30,
+        fill = "#60A5FA",
+        color = "white"
+      ) +
+      geom_vline(
+        aes(
+          xintercept = median(annual_avg_wkly_wage),
+          color = "County median"
+        ),
+        linewidth = 1,
+        linetype = "dashed"
+      ) +
+      scale_color_manual(
+        values = c("County median" = "#DC2626"),
+        name = NULL
+      ) +
+      scale_x_continuous(labels = dollar) +
+      labs(
+        title = "Distribution of County Weekly Wages",
+        subtitle = input$selected_industry,
+        x = "Average weekly wage ($)",
+        y = "Number of counties",
+        caption = "Source: U.S. Bureau of Labor Statistics"
+      ) +
+      theme_bls()
+    }, res = 96)
+  output$chart_4 <- renderPlot({ 
+    df <- weighted_summary()
+      validate(
+        need(nrow(df) > 0, "No data matches the selected filters.")
+      )
+      
+      ggplot(
+        df,
+        aes(
+          x = reorder(industry_clean, weighted_wage),
+          y = weighted_wage
+        )
+      ) +
+        geom_col(fill = "#3B82F6", width = 0.7) +
+        geom_text(
+          aes(label = dollar(weighted_wage, accuracy = 1)),
+          hjust = -0.1,
+          size = 3.5
+        ) +
+        coord_flip() + 
+        scale_y_continuous(
+          labels = dollar,
+          expand = expansion(mult = c(0, 0.25))
+        ) +
+        labs(
+          title = "Weekly Wages by Industry",
+          subtitle = "Employment-weighted averages",
+          x = "Industry",
+          y = "Average weekly wage ($)",
+          caption = "Source: U.S. Bureau of Labor Statistics"
+        ) + 
+        theme_bls()
+      }, res = 96)
+  output$chart_5 <- renderPlot({ 
+    df <- selected_data()
+    validate(
+      need(nrow(df) > 0, "No data matches the selected filters.")
+    )
+    ggplot(
+      df, aes(x = workers_per_estab, y = annual_avg_wkly_wage)
+    ) +
+      geom_point(
+        color = "#2563EB",
+        alpha = 0.35,
+        size = 1.8
+      ) +
+      geom_smooth(
+        method = "lm",
+        formula = y ~ x,
+        color = "#DC2626",
+        se = TRUE
+      ) +
+      scale_x_log10(labels = comma) +
+      scale_y_continuous(labels = dollar) +
+      labs(
+        title = "Workplace Size and Weekly Wages",
+        subtitle = input$selected_industry,
+        x = "Workers per establishment (log scale)",
+        y = "Average weekly wage ($)",
+        caption = "Source: U.S. Bureau of Labor Statistics"
+      ) +
+      theme_bls()
+   }, res = 96)
+  output$chart_6 <- renderPlot({ 
+    df <- metro_pay |>
+      filter(
+        occ_code == input$selected_occupation
+      ) |>
+      slice_max(
+        order_by = metro_pay_premium,
+        n = 15,
+        with_ties = FALSE
+      )
+    validate(
+      need(nrow(df) > 0, "No data for this occupation.")
+    )
+    
+    ggplot(
+      df,
+      aes(
+        x = reorder(area_title, metro_pay_premium),
+        y = metro_pay_premium
+      )
+    ) +
+      geom_segment(
+        aes(
+          xend = area_title,
+          y = 0,
+          yend = metro_pay_premium
+        ),
+        color = "#94A3B8",
+        linewidth = 1
+      ) +
+      geom_point(
+        color = "#2563EB",
+        size = 3.5
+      ) +
+      geom_hline(
+        yintercept = 0,
+        linetype = "dashed",
+        color = "gray"
+      ) +
+      coord_flip() +
+      scale_y_continuous(
+        labels = label_number(suffix = "%")
+      ) +
+      labs(
+        title = "Metropolitan Occupational Pay Premiums",
+        subtitle = paste(
+          "Top 15 metro areas:",
+          first(df$occupation_clean)
+        ),
+        x = "Metropolitan area",
+        y = "Pay premium relative to national median (%)",
+        caption = "Source: U.S. Bureau of Labor Statistics"
+      ) +
+      theme_bls()
+    
+    }, res = 96)
 
   # --- TAB 3A OUTPUT: STATISTICAL HYPOTHESIS TEST (Task 5A) ------------------
   output$hypothesis_test_table <- renderTable({
