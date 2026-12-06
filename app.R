@@ -971,30 +971,41 @@ server <- function(input, output, session) {
   # --- TAB 1 OUTPUTS (Overview & Data Audit) ---------------------------------
   output$kpi_overview_1 <- renderValueBox({
     # TODO: Replace with a real dataset count (e.g., comma(nrow(qcew_clean)))
-    valueBox("TODO", "Dataset 1 Clean Rows", color = "light-blue", width = NULL)
+    valueBox(nrow(qcew_clean), "QCEW Clean Rows", color = "light-blue", width = NULL)
   })
   output$kpi_overview_2 <- renderValueBox({
     # TODO: Replace with a second dataset count (e.g., comma(nrow(ts_wide)))
-    valueBox("TODO", "Dataset 2 Clean Rows", color = "teal", width = NULL)
+    valueBox(nrow(oews_msa_analysis), "OEWS Metro Clean Rows", color = "teal", width = NULL)
   })
   output$kpi_overview_3 <- renderValueBox({
     # TODO: Replace with a third high-level KPI (e.g., number of industries, metros, or years)
-    valueBox("TODO", "Groups / Time Span", color = "purple", width = NULL)
+    valueBox(paste0(min(ts_clean$year), "-", max(ts_clean$year)), "Time Series Span", color = "purple", width = NULL)
   })
-
+  
   output$audit_table <- renderTable({
     # TODO (Task 2): Build a summary tibble of your real audit counts (raw vs. dropped vs. clean)
-    tibble(
-      `Audit Check` = c("TODO: Missing values / 2025-10-01 NAs", "TODO: Non-county / territory / o_group filter"),
-      Result        = c("Add your counts here", "Add your counts here")
-    )
+    cleaning_summary
   }, striped = TRUE, width = "100%")
-
+  
   output$features_table <- renderTable({
     # TODO (Task 2): List the derived features you engineered and what each measures
     tibble(
-      Feature = c("TODO: Feature 1", "TODO: Feature 2"),
-      Meaning = c("Explain what Feature 1 measures", "Explain what Feature 2 measures")
+      Feature = c(
+        "workers_per_estab",
+        "log_employment & log_workplace_size",
+        "spread_ratio & pay_gap",
+        "pay_skew",
+        "metro_pay_premium",
+        "yoy_pct"
+      ),
+      Meaning = c(
+        "Average workplace size (annual_avg_emplvl / annual_avg_estabs) in a county and industry",
+        "Natural log of county employment and workplace size to reduce right-skewedness",
+        "90th-to-10th percentile pay ratio and dollar gap within an occupation",
+        "How far high-end earners pull average annual pay above the median wage",
+        "Percentage pay premium or discount in a metro area relative to the U.S. occupational median",
+        "Annualized percentage growth compared to the exact same month in the prior year"
+      )
     )
   }, striped = TRUE, width = "100%")
 
