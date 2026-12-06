@@ -135,10 +135,10 @@ Planned visualizations:
 - [x] Step 3: Overview UI
 - [x] Step 4A: Interactive sidebar filter UI
 - [x] Step 4B: Visualizations
-- [ ] Step 5: Regression and predictor UI
-- [ ] Step 6: Server implementation
-- [ ] Weighted vs. unweighted wage investigation
-- [ ] Step 7: Linear regression and live predictor
+- [x] Step 5: Regression and predictor UI
+- [x] Step 6: Server implementation
+- [x] Weighted vs. unweighted wage investigation
+- [x] Step 7: Linear regression and live predictor
 - [ ] Written insights and interpretations
 - [ ] Final dashboard testing
 - [ ] Posit Connect Cloud deployment
