@@ -1358,7 +1358,7 @@ server <- function(input, output, session) {
   output$hypothesis_test_table <- renderTable({
     # TODO: Replace with your real t.test(), aov(), chisq.test(), or cor.test() results
     tibble(
-      Test = "One-Way ANOVA (annual_avg_wkly_wage ~ industry_clean, n = 13,094)",
+      Test = paste0("One-Way ANOVA (annual_avg_wkly_wage ~ industry_clean, n = ", nrow(test_data), ")"),
       `H0 vs. H1` = "H0: Mean weekly wages are equal across all six industries. H1: At least one industry has a different mean weekly wage.",
       `Statistic & p-value` = paste0("F = ", my_test_summary$statistic[1], ", p < 2e-16"),
       `Plain-English Conclusion` = "At alpha = 0.05, we reject H0 under standard ANOVA assumptions. Average weekly wages differ significantly
@@ -1387,14 +1387,6 @@ server <- function(input, output, session) {
   my_lm_tidy   <- broom::tidy(my_lm)
   my_lm_aug    <- broom::augment(my_lm, data = test_data)
   
-  pred_ci <- reactive({
-    newdata <- tibble(
-      annual_avg_estabs = input$pred_estabs,
-      workers_per_estab = input$pred_wpe,
-      industry_clean = input$pred_industry
-    )
-    predict(my_lm, newdata = newdata, interval = "confidence")
-  })
 
   # --- END STEP 7 -------------------------------------------------------------
 
