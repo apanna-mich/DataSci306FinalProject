@@ -890,9 +890,12 @@ ui <- dashboardPage(
         # Task 5A: Statistical Hypothesis Test
         fluidRow(
           box(
-            title = "Task 5A: Statistical Hypothesis Test (t.test, aov, chisq.test, or cor.test)",
+            title = "Task 5A: Statistical Hypothesis Test (One-Way ANOVA)",
             status = "warning", solidHeader = TRUE, width = 12,
-            p("TODO: State your H0 and H1 in plain English, show your test result, and explain what it means in everyday terms."),
+            p("Null Hypothesis (H0): Mean weekly wages are equal across all six industries. 
+              Alternative Hypothesis (H1): At least one industry has a different mean weekly wage.
+              Since the p-value is smaller than alpha = 0.05, we reject H0. 
+              So, weekly wages differ significantly across industries (noting that observations from the same county may not be independent)."),
             tableOutput("hypothesis_test_table")
           )
         ),
@@ -902,7 +905,8 @@ ui <- dashboardPage(
           box(
             width = 12, status = "primary",
             h3("Task 5B: Linear Regression Model (lm) & Live Predictor", style = "margin-top: 0; font-weight: 600;"),
-            p("TODO: Explain why lm() is appropriate for your chosen variables and write your fitted equation here.", style = "color: #4a5568;")
+            p("We use Ordinary Least Squares (lm) since county weekly wage is a continuous numeric outcome modeled by establishment count,
+              average workplace size (workers per establishment), and industry sector: Weekly Wage = b0 + b1(Establishments) + b2(Workers per Establishment) + b3(Industry Sector).", style = "color: #4a5568;")
           )
         ),
 
@@ -919,7 +923,7 @@ ui <- dashboardPage(
             title = "Enter Values for Live Prediction (predict())",
             status = "primary", solidHeader = TRUE, width = 4,
             # TODO: Replace these controls with the exact predictors in your lm()
-            selectInput("pred_industry", "Category / Sector", choices = filter_choices),
+            selectInput("pred_industry", "Category / Sector", choices = filter_choices, selected = "Manufacturing"),
             numericInput("pred_estabs", "Number of Establishments", value = 200, min = 1, max = 50000),
             sliderInput("pred_wpe", "Workers per Establishment", min = 2, max = 250, value = 25)
           ),
@@ -1343,10 +1347,11 @@ server <- function(input, output, session) {
   output$hypothesis_test_table <- renderTable({
     # TODO: Replace with your real t.test(), aov(), chisq.test(), or cor.test() results
     tibble(
-      Test = "TODO: Your Module 18 Test",
-      `H0 vs. H1` = "TODO: State H0 and H1 in plain English",
-      `Statistic & p-value` = "TODO",
-      `Plain-English Conclusion` = "TODO: Explain what the p-value means in everyday terms"
+      Test = "One-Way ANOVA (annual_avg_wkly_wage ~ industry_clean, n = 13,094)",
+      `H0 vs. H1` = "H0: Mean weekly wages are equal across all six industries. H1: At least one industry has a different mean weekly wage.",
+      `Statistic & p-value` = paste0("F = ", my_test_summary$statistic[1], ", p < 2e-16"),
+      `Plain-English Conclusion` = "At alpha = 0.05, we reject H0 under standard ANOVA assumptions. Average weekly wages differ significantly
+      across the six industries, though observations from the same county may not be independent."
     )
   }, striped = TRUE, width = "100%")
 
@@ -1363,28 +1368,112 @@ server <- function(input, output, session) {
   #   my_lm_tidy   <- broom::tidy(my_lm)
   #   my_lm_aug    <- broom::augment(my_lm, data = your_clean_df)
   # --- YOUR CODE HERE (STEP 7: Fit lm() Model) --------------------------------
-
+  my_lm <- lm(
+    annual_avg_wkly_wage ~ annual_avg_estabs + workers_per_estab + industry_clean,
+    data = test_data
+  )
+  my_lm_glance <- broom::glance(my_lm)
+  my_lm_tidy   <- broom::tidy(my_lm)
+  my_lm_aug    <- broom::augment(my_lm, data = test_data)
+  
+  pred_ci <- reactive({
+    newdata <- tibble(
+      annual_avg_estabs = input$pred_estabs,
+      workers_per_estab = input$pred_wpe,
+      industry_clean = input$pred_industry
+    )
+    predict(my_lm, newdata = newdata, interval = "confidence")
+  })
 
   # --- END STEP 7 -------------------------------------------------------------
 
-  output$kpi_r2    <- renderValueBox({ valueBox("TODO", "Adjusted R² (from broom::glance)", color = "light-blue", width = NULL) })
-  output$kpi_n     <- renderValueBox({ valueBox("TODO", "Model Sample Size (N)", color = "teal", width = NULL) })
-  output$kpi_fstat <- renderValueBox({ valueBox("TODO", "F-Statistic & p-value", color = "green", width = NULL) })
+  output$kpi_r2    <- renderValueBox({ valueBox(percent(my_lm_glance$adj.r.squared, accuracy = 0.1), "Adjusted R² (from broom::glance)", color = "light-blue", width = NULL) })
+  output$kpi_n     <- renderValueBox({ valueBox(nobs(my_lm), "Model Sample Size (N)", color = "teal", width = NULL) })
+  output$kpi_fstat <- renderValueBox({ valueBox(paste0("F = ", my_lm_glance$statistic, " (p < 2e-16)"), "F-Statistic & p-value", color = "green", width = NULL) })
 
   output$lm_coef_table <- renderTable({
     # TODO: Return broom::tidy(my_lm) with plain-English slope interpretations
-    tibble(Term = "TODO", Estimate = "-", `p-value` = "-", `Plain-English Meaning` = "Run broom::tidy(my_lm) here")
+    my_lm_tidy |>
+      mutate(
+        `Plain-English Meaning` = case_when(
+          term == "(Intercept)" ~ "Baseline weekly wage for the reference industry when predictors equal zero",
+          term == "annual_avg_estabs" ~ "Change in weekly wage per additional business establishment, holding other variables constant",
+          term == "workers_per_estab" ~ "Change in weekly wage per additional worker per establishment, holding other variables constant",
+          TRUE ~ paste("Difference in weekly wage compared to reference industry:", str_remove(term, "^industry_clean"))
+        )
+      )
   }, striped = TRUE, width = "100%")
 
   output$pred_table <- renderTable({
-    # TODO: Build a 1-row newdata tibble from input$pred_* and call predict(my_lm, newdata, interval = "confidence")
-    tibble(Metric = c("Predicted Wage", "95% Confidence Interval", "Benchmark Comparison"),
-           Value  = c("TODO: call predict(my_lm, newdata)", "TODO", "TODO"))
+    newdata <- tibble(
+      annual_avg_estabs = input$pred_estabs,
+      workers_per_estab = input$pred_wpe,
+      industry_clean    = input$pred_industry
+    )
+    ci <- predict(my_lm, newdata = newdata, interval = "confidence")
+    ind_avg <- mean(
+      test_data$annual_avg_wkly_wage[test_data$industry_clean == input$pred_industry],
+      na.rm = TRUE
+    )
+    
+    tibble(
+      Metric = c("Predicted Wage", "95% Confidence Interval", "Benchmark Comparison"),
+      Value  = c(
+        dollar(ci[1]),
+        paste0(dollar(ci[2]), " to ", dollar(ci[3])),
+        paste0("Industry Mean: ", dollar(ind_avg))
+      )
+    )
   }, striped = TRUE, width = "100%")
 
-  output$pred_plot     <- renderPlot({ placeholder_plot("TODO: Plot industry distribution with vertical line at predicted wage") }, res = 96)
-  output$lm_trend_plot <- renderPlot({ placeholder_plot("TODO: Add scatter + geom_smooth(method = 'lm')") }, res = 96)
-  output$lm_resid_plot <- renderPlot({ placeholder_plot("TODO: Add Residuals vs. Fitted diagnostic plot (broom::augment)") }, res = 96)
+  output$pred_plot <- renderPlot({
+    newdata <- tibble(
+      annual_avg_estabs = input$pred_estabs,
+      workers_per_estab = input$pred_wpe,
+      industry_clean    = input$pred_industry
+    )
+    ci <- predict(my_lm, newdata = newdata, interval = "confidence")
+    df <- test_data |>
+      filter(industry_clean == input$pred_industry)
+    
+    ggplot(df, aes(x = annual_avg_wkly_wage)) +
+      geom_histogram() +
+      geom_vline(xintercept = ci[1], linetype = "dashed") +
+      scale_x_continuous(labels = dollar) +
+      labs(
+        title = paste("Predicted Wage vs.", input$pred_industry, "Distribution"),
+        x = "Average weekly wage ($)",
+        y = "Number of counties"
+      ) +
+      theme_bls()
+  }, res = 96)
+  
+  output$lm_trend_plot <- renderPlot({
+    ggplot(test_data, aes(x = workers_per_estab, y = annual_avg_wkly_wage)) +
+      geom_point() +
+      geom_smooth(method = "lm") +
+      scale_y_continuous(labels = dollar) +
+      labs(
+        title = "Workplace Size vs. County Weekly Wage",
+        x = "Workers per establishment",
+        y = "Average weekly wage ($)"
+      ) +
+      theme_bls()
+  }, res = 96)
+  
+  output$lm_resid_plot <- renderPlot({
+    ggplot(my_lm_aug, aes(x = .fitted, y = .resid)) +
+      geom_point() +
+      geom_hline(yintercept = 0, linetype = "dashed") +
+      scale_x_continuous(labels = dollar) +
+      scale_y_continuous(labels = dollar) +
+      labs(
+        title = "Residuals vs. Fitted Values",
+        x = "Fitted weekly wage ($)",
+        y = "Residual ($)"
+      ) +
+      theme_bls()
+  }, res = 96)
 }
 
 # ==============================================================================
