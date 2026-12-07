@@ -392,9 +392,9 @@ national_comparison <- qcew_clean |>
 # ==============================================================================
 ui <- dashboardPage(
   skin = "blue",
-
+  
   dashboardHeader(title = "BLS Final Project", titleWidth = 260),
-
+  
   dashboardSidebar(
     width = 260,
     div(class = "sidebar-section-label", "Navigation"),
@@ -404,7 +404,7 @@ ui <- dashboardPage(
       menuItem("Data Story & Charts",    tabName = "charts",   icon = icon("chart-bar")),
       menuItem("Test, lm() & Predictor", tabName = "model",    icon = icon("calculator"))
     ),
-
+    
     # --- Sidebar Filters for Tab 2 (Charts) ---
     # TODO (STEP 4A): Customize these inputs to match your chosen focus area & charts
     
@@ -413,7 +413,13 @@ ui <- dashboardPage(
       div(
         class = "sidebar-filter-card",
         div(class = "sidebar-card-title",
-            icon("sliders-h"), "Chart Filters"),
+            icon("sliders-h"), "County-Level Filters"),
+        
+        p("Industry selection applies to the KPI cards and
+             Charts 3 and 5. Region and minimum employment
+             filters also apply to Charts 1 and 4.
+             Charts 2 and 6 have independent controls.",
+          style = "font-size: 11.5px; color: #64748b;"),
         
         selectInput(
           "selected_industry",
@@ -440,7 +446,7 @@ ui <- dashboardPage(
         )
       )
     ),
-
+    
     # --- Sidebar Note for Tab 3 (Model) ---
     conditionalPanel(
       condition = "input.tabs == 'model'",
@@ -451,13 +457,13 @@ ui <- dashboardPage(
           style = "font-size: 12px; color: #475569; margin-bottom: 0;")
       )
     ),
-
+    
     div(
       class = "sidebar-footer-note",
       "Source: U.S. Bureau of Labor Statistics (BLS)."
     )
   ),
-
+  
   dashboardBody(
     # --------------------------------------------------------------------------
     # PRE-BUILT RESPONSIVE CSS & JS (OPTIONAL TO EDIT)
@@ -655,7 +661,7 @@ ui <- dashboardPage(
           .sidebar-open .main-sidebar { box-shadow: 4px 0 18px rgba(0, 0, 0, 0.35); }
           .content-wrapper, .right-side { padding-top: 100px; }
         }
-
+        
         .box-body {
           overflow-x: auto;
           -webkit-overflow-scrolling: touch;
@@ -679,7 +685,7 @@ ui <- dashboardPage(
         });
       "))
     ),
-
+    
     tabItems(
       # =======================================================================
       # TAB 1: OVERVIEW & DATA AUDIT (Task 1 & Task 2)
@@ -690,8 +696,14 @@ ui <- dashboardPage(
         fluidRow(
           box(
             width = 12, status = "primary",
-            h3("TODO: Your Project Title Here (BLS Labor Market Data Story)", style = "margin-top: 0; font-weight: 600;"),
-            p("TODO: Briefly state your Task 1 Focus Area (e.g., Wages/Inflation/Turnover, Industry Spotlight, Geographic Divide, or Career Earnings) and which 2+ BLS datasets you are analyzing.",
+            h3("Where Work Pays: Industry and Geographic Wage Differences in the United States", style = "margin-top: 0; font-weight: 600;"),
+            p("Our project examines how wages vary across industries,
+               occupations, and geographic regions in the United States.
+               We also explore how wage growth compares with inflation
+               to understand changes in workers' purchasing power.
+               Our analysis uses QCEW county-level employment and wage
+               data, OEWS national and metropolitan occupational wage
+               data, and monthly BLS time-series data.",
               style = "color: #4a5568;"),
             tags$ol(
               tags$li("How do average weekly wages differ across industries and geographic regions?"),
@@ -702,7 +714,7 @@ ui <- dashboardPage(
             )
           )
         ),
-
+        
         # Side-by-side KPI cards (always use width = NULL inside .kpi-row)
         div(
           class = "kpi-row",
@@ -710,21 +722,31 @@ ui <- dashboardPage(
           valueBoxOutput("kpi_overview_2", width = NULL),
           valueBoxOutput("kpi_overview_3", width = NULL)
         ),
-
+        
         fluidRow(
           box(
             title = "Data Cleaning & Audit Summary (Task 2)",
             status = "warning", solidHeader = TRUE, width = 6,
-            p("We audited missing values across all four datasets before 
-               cleaning. Missing October 2025 observations were retained 
-               rather than replaced with zeros. Non-county records and 
-               territories were removed from QCEW data. OEWS data were 
-               filtered to detailed occupations to avoid double counting. 
-               Missing wage observations were excluded from calculations 
-               that required those values. We applied minimum employment 
-               thresholds of 50 workers for county analysis and 500 workers 
-               for metropolitan analysis."),
-            tableOutput("audit_table")
+            p("We audited missing values across all four analytical datasets
+               before cleaning. Missing October 2025 observations resulted
+               from the federal lapse in appropriations and were retained
+               rather than replaced with zeros. Year-over-year changes were
+               calculated using the same calendar month in the previous year.
+               Non-county records, territories, and non-positive employment
+               and wage values were removed from QCEW data. OEWS data were
+               restricted to detailed occupations to avoid double counting.
+               Suppressed and top-coded wage observations were retained as
+               missing values and excluded from calculations requiring them.
+               Minimum employment thresholds of 50 workers for counties and
+               500 workers for metropolitan areas were applied to reduce
+               small-area noise."),
+            tableOutput("audit_table"),
+            tags$hr(),
+            h4("Missing Value Audit"),
+            tableOutput("missing_audit_table"),
+            tags$hr(),
+            h4("October 2025 Missing Observations"),
+            tableOutput("october_gaps_table")
           ),
           box(
             title = "Engineered Features Summary (Task 2)",
@@ -739,7 +761,7 @@ ui <- dashboardPage(
           )
         )
       ),
-
+      
       # =======================================================================
       # TAB 2: INTERACTIVE DATA STORY & CHARTS (Task 3 + Task 4: 6+ Chart Types)
       # TODO (STEP 4B): Wire your 6+ distinct ggplot2 charts & written insights
@@ -753,7 +775,7 @@ ui <- dashboardPage(
           valueBoxOutput("kpi_weighted_avg", width = NULL),
           valueBoxOutput("kpi_unweighted_med", width = NULL)
         ),
-
+        
         # Chart 1 + Task 3 Summary Table
         fluidRow(
           box(
@@ -761,13 +783,14 @@ ui <- dashboardPage(
             status = "primary", solidHeader = TRUE, width = 7,
             plotOutput("chart_1", height = 400),
             p(tags$b("Insight: "), 
-              "In our first analysis, employment-weighted wages were higher
-              than median county wages across all six industries. Finance and
-              insurance had the largest gap (33%), followed by professional, 
-              scientific and technical services (26.3%). This suggests that
-              emplyment could be concentrated in higher-paying counties. Our
-              national weighted wage estimates were within 2.5% of official
-               BLS US000 benchmarks across all six industries.",
+              "Under the default nationwide selection, employment-weighted
+                wages are higher than median county wages across all six
+                industries. Information Tech Media has the largest percentage
+                gap (154.1%), followed by Finance Insurance (108.6%).
+                This suggests that employment may be concentrated in
+                higher-paying counties. Our national weighted wage estimates
+                are within 2.5% of official BLS US000 benchmarks across all
+                six industries.",
               style = "margin-top: 8px; color: #4a5568;") 
           ),
           box(
@@ -785,7 +808,7 @@ ui <- dashboardPage(
             )
           )
         ),
-
+        
         # Charts 2 & 3
         fluidRow(
           box(
@@ -822,7 +845,7 @@ ui <- dashboardPage(
               style = "margin-top: 8px; color: #4a5568;")
           )
         ),
-
+        
         # Charts 4 & 5
         fluidRow(
           box(
@@ -852,7 +875,7 @@ ui <- dashboardPage(
               style = "margin-top: 8px; color: #4a5568;")
           )
         ),
-
+        
         # Chart 6
         fluidRow(
           box(
@@ -880,7 +903,7 @@ ui <- dashboardPage(
           )
         )
       ),
-
+      
       # =======================================================================
       # TAB 3: HYPOTHESIS TEST, LINEAR MODEL (lm) & LIVE PREDICTOR (Task 5)
       # TODO (STEP 5): Update labels & prediction inputs to match your lm()
@@ -899,24 +922,49 @@ ui <- dashboardPage(
             tableOutput("hypothesis_test_table")
           )
         ),
-
+        
         # Task 5B: Model Rationale & Goodness-of-Fit KPIs
         fluidRow(
           box(
             width = 12, status = "primary",
             h3("Task 5B: Linear Regression Model (lm) & Live Predictor", style = "margin-top: 0; font-weight: 600;"),
-            p("We use Ordinary Least Squares (lm) since county weekly wage is a continuous numeric outcome modeled by establishment count,
-              average workplace size (workers per establishment), and industry sector: Weekly Wage = b0 + b1(Establishments) + b2(Workers per Establishment) + b3(Industry Sector).", style = "color: #4a5568;")
+            p("We use Ordinary Least Squares (OLS) because average
+               county weekly wage is a continuous numeric outcome.
+               Establishment count, average workplace size, and industry
+               sector are included to examine how business characteristics
+               and industry differences are associated with wages.",
+              style = "color: #4a5568;"),
+                
+                h4("Fitted Regression Equation"),
+              
+              p("Predicted Weekly Wage = 1448.34
+   + 0.02(Establishments)
+   + 4.64(Workers per Establishment)
+   - 496.60(Healthcare Social Assistance)
+   + 9.81(Information Tech Media)
+   - 353.10(Manufacturing)
+   + 13.33(Professional Scientific Tech Services)
+   - 858.32(Retail Trade)"),
+              
+              p("Finance Insurance is the reference industry.
+   Each industry indicator equals 1 when that industry
+   is selected and 0 otherwise. Coefficients are rounded
+   for presentation."),
+              
+            p("The adjusted R-squared of 38.1% indicates that the model
+   accounts for approximately 38% of the variation in county
+   weekly wages after adjusting for model complexity.",
+              style = "color: #4a5568;")
           )
         ),
-
+        
         div(
           class = "kpi-row",
           valueBoxOutput("kpi_r2", width = NULL),
           valueBoxOutput("kpi_n", width = NULL),
           valueBoxOutput("kpi_fstat", width = NULL)
         ),
-
+        
         # Live Prediction Inputs + Benchmark Plot
         fluidRow(
           box(
@@ -931,10 +979,17 @@ ui <- dashboardPage(
             title = "Live Prediction & Benchmark Comparison",
             status = "primary", solidHeader = TRUE, width = 8,
             plotOutput("pred_plot", height = 290),
-            tableOutput("pred_table")
+            tableOutput("pred_table"),
+            
+            p("The 95% confidence interval estimates the mean weekly
+               wage for counties with the selected industry and workplace
+               characteristics. It does not represent the expected range
+               of wages for an individual county. Predictions outside
+               the observed data range should be interpreted cautiously.",
+              style = "margin-top: 8px; color: #4a5568;")
           )
         ),
-
+        
         # Coefficient Table + Trend & Residual Diagnostics
         fluidRow(
           box(
@@ -943,19 +998,34 @@ ui <- dashboardPage(
             tableOutput("lm_coef_table")
           )
         ),
-
+        
         fluidRow(
           box(
             title = "Linear Trend Plot (geom_smooth(method = 'lm'))",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("lm_trend_plot", height = 330),
-            p(tags$b("Insight: "), "TODO: Interpret the direction and strength of your linear relationship.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Insight: "), "The fitted trend line shows a slight positive association
+                                      between average workplace size and county weekly wages.
+                                      However, the observations are widely dispersed, particularly
+                                      among counties with smaller workplaces, and several counties
+                                      have unusually high wages. This suggests that workplace size
+                                      alone is not a strong predictor of weekly wages. Industry
+                                      and other economic factors may also explain wage differences.", style = "margin-top: 8px; color: #4a5568;")
           ),
           box(
             title = "Residual Diagnostic Plot (Residuals vs. Fitted)",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("lm_resid_plot", height = 330),
-            p(tags$b("Diagnostics & Limitations: "), "TODO: Comment on linearity, spread, outliers, and omitted variables.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Diagnostics & Limitations: "), "The residuals are not evenly distributed around zero,
+                      and their spread changes across fitted wage values.
+                      This suggests possible heteroscedasticity and limitations
+                      in the linear model specification. Several large positive
+                      and negative residuals indicate that the model substantially
+                      underpredicts or overpredicts wages for some counties.
+                      The model may omit important factors such as geographic
+                      location, education levels, occupational composition,
+                      and local cost of living. Therefore, predictions should
+                      be interpreted cautiously.", style = "margin-top: 8px; color: #4a5568;")
           )
         )
       )
@@ -967,7 +1037,7 @@ ui <- dashboardPage(
 # TODO (STEP 6): FILL IN YOUR SERVER LOGIC (REACTIVES, CHARTS, TABLES, PREDICT)
 # ==============================================================================
 server <- function(input, output, session) {
-
+  
   # --- TAB 1 OUTPUTS (Overview & Data Audit) ---------------------------------
   output$kpi_overview_1 <- renderValueBox({
     # TODO: Replace with a real dataset count (e.g., comma(nrow(qcew_clean)))
@@ -987,6 +1057,30 @@ server <- function(input, output, session) {
     cleaning_summary
   }, striped = TRUE, width = "100%")
   
+  output$missing_audit_table <- renderTable({
+    audit_summary |>
+      filter(missing > 0) |>
+      group_by(dataset) |>
+      slice_max(missing_pct, n = 3, with_ties = FALSE) |>
+      ungroup() |>
+      transmute(
+        Dataset = dataset,
+        Variable = variable,
+        Missing = missing,
+        `Missing (%)` = missing_pct
+      )
+  }, striped = TRUE, width = "100%")
+  
+  output$october_gaps_table <- renderTable({
+    october_gaps |>
+      filter(is.na(value)) |>
+      transmute(
+        Metric = metric,
+        Date = as.character(date),
+        Status = "Missing"
+      )
+  }, striped = TRUE, width = "100%")
+  
   output$features_table <- renderTable({
     # TODO (Task 2): List the derived features you engineered and what each measures
     tibble(
@@ -1004,11 +1098,11 @@ server <- function(input, output, session) {
         "90th-to-10th percentile pay ratio and dollar gap within an occupation",
         "How far high-end earners pull average annual pay above the median wage",
         "Percentage pay premium or discount in a metro area relative to the U.S. occupational median",
-        "Annualized percentage growth compared to the exact same month in the prior year"
+        "Year-over-year percentage change compared to the same calendar month in the previous year"
       )
     )
   }, striped = TRUE, width = "100%")
-
+  
   # --- TAB 2 OUTPUTS (Interactive Explorer, Task 3 & 6+ Charts) --------------
   filtered_data <- reactive({
     df <- test_data |>
@@ -1047,7 +1141,7 @@ server <- function(input, output, session) {
       ) |>
       arrange(desc(gap_pct))
   })
-
+  
   output$kpi_total_emp <- renderValueBox({
     total_emp <- sum(
       selected_data()$annual_avg_emplvl,
@@ -1073,10 +1167,10 @@ server <- function(input, output, session) {
     
     valueBox(
       if (nrow(df) == 0) "N/A" else dollar(weighted_wage),
-      "Employement Weighted Weekly Wage",
+      "Employment-Weighted Weekly Wage",
       color = "teal", 
       width = NULL
-      )
+    )
   })
   
   output$kpi_unweighted_med <- renderValueBox({
@@ -1093,7 +1187,7 @@ server <- function(input, output, session) {
       width = NULL
     )
   })
-
+  
   output$task3_table <- renderTable({
     weighted_summary() |>
       transmute(
@@ -1101,7 +1195,7 @@ server <- function(input, output, session) {
         'County Median' = dollar(county_median),
         'Weighted Wage' = dollar(weighted_wage),
         'Gap (%)' = round(gap_pct, 1)
-    )
+      )
   }, striped = TRUE, width = "100%")
   
   output$benchmark_table <- renderTable({
@@ -1113,7 +1207,7 @@ server <- function(input, output, session) {
         'Difference (%)' = round(difference_pct, 2)
       )
   }, striped = TRUE, width = "100%")
-
+  
   # TODO: Replace each placeholder_plot(...) below with your real ggplot2 charts!
   output$chart_1 <- renderPlot({ 
     df <- filtered_data()
@@ -1155,7 +1249,7 @@ server <- function(input, output, session) {
         caption = "Source: U.S. Bureau of Labor Statistics"
       ) +
       theme_bls()
-    }, res = 96)
+  }, res = 96)
   
   output$chart_2 <- renderPlot({ 
     df <- ts_clean |>
@@ -1200,7 +1294,7 @@ server <- function(input, output, session) {
         caption = "Source: U.S. Bureau of Labor Statistics"
       ) +
       theme_bls()
-    }, res = 96)
+  }, res = 96)
   output$chart_3 <- renderPlot({
     df <- selected_data()
     validate(
@@ -1233,40 +1327,40 @@ server <- function(input, output, session) {
         caption = "Source: U.S. Bureau of Labor Statistics"
       ) +
       theme_bls()
-    }, res = 96)
+  }, res = 96)
   output$chart_4 <- renderPlot({ 
     df <- weighted_summary()
-      validate(
-        need(nrow(df) > 0, "No data matches the selected filters.")
+    validate(
+      need(nrow(df) > 0, "No data matches the selected filters.")
+    )
+    
+    ggplot(
+      df,
+      aes(
+        x = reorder(industry_clean, weighted_wage),
+        y = weighted_wage
       )
-      
-      ggplot(
-        df,
-        aes(
-          x = reorder(industry_clean, weighted_wage),
-          y = weighted_wage
-        )
+    ) +
+      geom_col(fill = "#3B82F6", width = 0.7) +
+      geom_text(
+        aes(label = dollar(weighted_wage, accuracy = 1)),
+        hjust = -0.1,
+        size = 3.5
       ) +
-        geom_col(fill = "#3B82F6", width = 0.7) +
-        geom_text(
-          aes(label = dollar(weighted_wage, accuracy = 1)),
-          hjust = -0.1,
-          size = 3.5
-        ) +
-        coord_flip() + 
-        scale_y_continuous(
-          labels = dollar,
-          expand = expansion(mult = c(0, 0.25))
-        ) +
-        labs(
-          title = "Weekly Wages by Industry",
-          subtitle = "Employment-weighted averages",
-          x = "Industry",
-          y = "Average weekly wage ($)",
-          caption = "Source: U.S. Bureau of Labor Statistics"
-        ) + 
-        theme_bls()
-      }, res = 96)
+      coord_flip() + 
+      scale_y_continuous(
+        labels = dollar,
+        expand = expansion(mult = c(0, 0.25))
+      ) +
+      labs(
+        title = "Weekly Wages by Industry",
+        subtitle = "Employment-weighted averages",
+        x = "Industry",
+        y = "Average weekly wage ($)",
+        caption = "Source: U.S. Bureau of Labor Statistics"
+      ) + 
+      theme_bls()
+  }, res = 96)
   output$chart_5 <- renderPlot({ 
     df <- selected_data()
     validate(
@@ -1296,7 +1390,7 @@ server <- function(input, output, session) {
         caption = "Source: U.S. Bureau of Labor Statistics"
       ) +
       theme_bls()
-   }, res = 96)
+  }, res = 96)
   output$chart_6 <- renderPlot({ 
     df <- metro_pay |>
       filter(
@@ -1352,20 +1446,25 @@ server <- function(input, output, session) {
       ) +
       theme_bls()
     
-    }, res = 96)
-
+  }, res = 96)
+  
   # --- TAB 3A OUTPUT: STATISTICAL HYPOTHESIS TEST (Task 5A) ------------------
   output$hypothesis_test_table <- renderTable({
     # TODO: Replace with your real t.test(), aov(), chisq.test(), or cor.test() results
     tibble(
       Test = paste0("One-Way ANOVA (annual_avg_wkly_wage ~ industry_clean, n = ", nrow(test_data), ")"),
       `H0 vs. H1` = "H0: Mean weekly wages are equal across all six industries. H1: At least one industry has a different mean weekly wage.",
-      `Statistic & p-value` = paste0("F = ", my_test_summary$statistic[1], ", p < 2e-16"),
+      `Statistic & p-value` = paste0(
+        "F = ",
+        round(my_test_summary$statistic[1], 2),
+        ", p ",
+        format.pval(my_test_summary$p.value[1], eps = 2e-16)
+      ),
       `Plain-English Conclusion` = "At alpha = 0.05, we reject H0 under standard ANOVA assumptions. Average weekly wages differ significantly
       across the six industries, though observations from the same county may not be independent."
     )
   }, striped = TRUE, width = "100%")
-
+  
   # ============================================================================
   # TODO (STEP 7 - LAST, AFTER EDA): MODEL BUILDING (lm()), DIAGNOSTICS & PREDICT
   # ============================================================================
@@ -1387,13 +1486,20 @@ server <- function(input, output, session) {
   my_lm_tidy   <- broom::tidy(my_lm)
   my_lm_aug    <- broom::augment(my_lm, data = test_data)
   
-
+  
   # --- END STEP 7 -------------------------------------------------------------
-
+  
   output$kpi_r2    <- renderValueBox({ valueBox(percent(my_lm_glance$adj.r.squared, accuracy = 0.1), "Adjusted R² (from broom::glance)", color = "light-blue", width = NULL) })
   output$kpi_n     <- renderValueBox({ valueBox(nobs(my_lm), "Model Sample Size (N)", color = "teal", width = NULL) })
-  output$kpi_fstat <- renderValueBox({ valueBox(paste0("F = ", my_lm_glance$statistic, " (p < 2e-16)"), "F-Statistic & p-value", color = "green", width = NULL) })
-
+  output$kpi_fstat <- renderValueBox({
+    valueBox(
+      paste0("F = ", round(my_lm_glance$statistic, 2)),
+      paste0("Model p-value: ",
+             format.pval(my_lm_glance$p.value, eps = 2e-16)),
+      color = "green",
+      width = NULL
+    )
+  })  
   output$lm_coef_table <- renderTable({
     # TODO: Return broom::tidy(my_lm) with plain-English slope interpretations
     my_lm_tidy |>
@@ -1406,7 +1512,7 @@ server <- function(input, output, session) {
         )
       )
   }, striped = TRUE, width = "100%")
-
+  
   output$pred_table <- renderTable({
     newdata <- tibble(
       annual_avg_estabs = input$pred_estabs,
@@ -1428,7 +1534,7 @@ server <- function(input, output, session) {
       )
     )
   }, striped = TRUE, width = "100%")
-
+  
   output$pred_plot <- renderPlot({
     newdata <- tibble(
       annual_avg_estabs = input$pred_estabs,
