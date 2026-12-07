@@ -453,7 +453,9 @@ ui <- dashboardPage(
       div(
         class = "sidebar-filter-card",
         div(class = "sidebar-card-title", icon("chart-line"), " Task 5 Model Summary"),
-        p("After exploring the EDA charts, inspect your hypothesis test, fit lm() in STEP 7, review diagnostics, and test live predictions on this tab.",
+        p("Explore the statistical hypothesis test, regression model,
+              model diagnostics, and interactive wage predictions to
+              understand the factors associated with county weekly wages.",
           style = "font-size: 12px; color: #475569; margin-bottom: 0;")
       )
     ),
@@ -824,7 +826,7 @@ ui <- dashboardPage(
               sep = ""
             ),
             plotOutput("chart_2", height = 330),
-            p(tags$b("Insight: "), 
+            p(tags$b("Full-Period Insight (2016–2025): "), 
               "Wage growth was generally higher than inflation before 2020.
               But inflation rose rapidly between 2021-2022, peaking at
               around 9% in 2022 and outpacing wage growth. This suggests a 
@@ -837,7 +839,7 @@ ui <- dashboardPage(
             title = "Chart 3: County Weekly Wage Distribution",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("chart_3", height = 330),
-            p(tags$b("Insight: "), 
+            p(tags$b("Default Manufacturing Insight: "), 
               "Manufacturing wages show a right-skewed distribution and most
               counties are concentrated around the median. A small number of
               counties have much higher weekly wages, showing there is 
@@ -866,7 +868,7 @@ ui <- dashboardPage(
             title = "Chart 5: Workplace Size vs Weekly Wages",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("chart_5", height = 330),
-            p(tags$b("Insight: "), 
+            p(tags$b("Default Manufacturing Insight: "), 
               "Manufacturing shows a modest positive association between
               average workplace size and weekly wages. But considerable wage
               variation exists among counties with similar workplace sizes,
@@ -891,7 +893,7 @@ ui <- dashboardPage(
               selected = occupation_choices$occ_code[1]
             ),
             plotOutput("chart_6", height = 500),
-            p(tags$b("Insight: "), 
+            p(tags$b("Default Occupation Insight: "), 
               "For accountants and auditors, San Jose has the highest
               metropolitan pay premium, with median annual wages approximately
               49% above the national occupational median. San Francisco and 
@@ -1003,36 +1005,42 @@ ui <- dashboardPage(
           box(
             title = "Linear Trend Plot (geom_smooth(method = 'lm'))",
             status = "primary", solidHeader = TRUE, width = 6,
-            plotOutput("lm_trend_plot", height = 330),
-            p(tags$b("Insight: "), "The fitted trend line shows a slight positive association
-                                      between average workplace size and county weekly wages.
-                                      However, the observations are widely dispersed, particularly
-                                      among counties with smaller workplaces, and several counties
-                                      have unusually high wages. This suggests that workplace size
-                                      alone is not a strong predictor of weekly wages. Industry
-                                      and other economic factors may also explain wage differences.", style = "margin-top: 8px; color: #4a5568;")
+            plotOutput("lm_trend_plot", height = 400),
+            p(tags$b("Insight: "),
+              "The fitted trend line shows a slight positive association
+              between average workplace size and county weekly wages.
+              However, the observations are widely dispersed, particularly
+              among counties with smaller workplaces, and several counties
+              have unusually high wages. This suggests that workplace size
+              alone is not a strong predictor of weekly wages. Industry
+              and other economic factors may also explain wage differences.",
+              style = "margin-top: 8px; color: #4a5568;")
           ),
           box(
             title = "Residual Diagnostic Plot (Residuals vs. Fitted)",
             status = "primary", solidHeader = TRUE, width = 6,
-            plotOutput("lm_resid_plot", height = 330),
-            p(tags$b("Diagnostics & Limitations: "), "The residuals are not evenly distributed around zero,
-                      and their spread changes across fitted wage values.
-                      This suggests possible heteroscedasticity and limitations
-                      in the linear model specification. Several large positive
-                      and negative residuals indicate that the model substantially
-                      underpredicts or overpredicts wages for some counties.
-                      The model may omit important factors such as geographic
-                      location, education levels, occupational composition,
-                      and local cost of living. Therefore, predictions should
-                      be interpreted cautiously.", style = "margin-top: 8px; color: #4a5568;")
+            plotOutput("lm_resid_plot", height = 400),
+            p(tags$b("Diagnostics & Limitations: "),
+              "The spread of the residuals changes across fitted
+              wage values, suggesting heteroscedasticity. Several
+              large positive and negative residuals indicate that
+              the model underpredicts or overpredicts wages for
+              some counties. The model may omit important factors
+              such as geographic location, education levels,
+              occupational composition, and local cost of living.
+              Unequal residual variance and potential dependence
+              between observations from the same county may affect
+              the reliability of standard errors, p-values, and
+              confidence intervals. Therefore, predictions should
+              be interpreted cautiously.",
+              style = "margin-top: 8px; color: #4a5568;")
           )
         )
       )
     )
   )
 )
-
+  
 # ==============================================================================
 # TODO (STEP 6): FILL IN YOUR SERVER LOGIC (REACTIVES, CHARTS, TABLES, PREDICT)
 # ==============================================================================
@@ -1501,17 +1509,41 @@ server <- function(input, output, session) {
     )
   })  
   output$lm_coef_table <- renderTable({
-    # TODO: Return broom::tidy(my_lm) with plain-English slope interpretations
     my_lm_tidy |>
       mutate(
         `Plain-English Meaning` = case_when(
-          term == "(Intercept)" ~ "Baseline weekly wage for the reference industry when predictors equal zero",
-          term == "annual_avg_estabs" ~ "Change in weekly wage per additional business establishment, holding other variables constant",
-          term == "workers_per_estab" ~ "Change in weekly wage per additional worker per establishment, holding other variables constant",
-          TRUE ~ paste("Difference in weekly wage compared to reference industry:", str_remove(term, "^industry_clean"))
-        )
+          term == "(Intercept)" ~
+            "Baseline predicted weekly wage for Finance Insurance when numeric predictors equal zero.",
+          
+          term == "annual_avg_estabs" ~
+            "Each additional establishment is associated with approximately $0.02 higher weekly wages, holding other variables constant.",
+          
+          term == "workers_per_estab" ~
+            "Each additional worker per establishment is associated with $4.64 higher weekly wages, holding other variables constant.",
+          
+          term == "industry_cleanHealthcare Social Assistance" ~
+            "Predicted weekly wages are $496.60 lower than Finance Insurance, holding other variables constant.",
+          
+          term == "industry_cleanInformation Tech Media" ~
+            "Predicted weekly wages are $9.81 higher than Finance Insurance, but the difference is not statistically significant at alpha = 0.05.",
+          
+          term == "industry_cleanManufacturing" ~
+            "Predicted weekly wages are $353.10 lower than Finance Insurance, holding other variables constant.",
+          
+          term == "industry_cleanProfessional Scientific Tech Services" ~
+            "Predicted weekly wages are $13.33 higher than Finance Insurance, but the difference is not statistically significant at alpha = 0.05.",
+          
+          term == "industry_cleanRetail Trade" ~
+            "Predicted weekly wages are $858.32 lower than Finance Insurance, holding other variables constant.",
+          
+          TRUE ~ ""
+        ),
+        estimate = round(estimate, 4),
+        std.error = round(std.error, 4),
+        statistic = round(statistic, 2),
+        p.value = format.pval(p.value, digits = 3, eps = 2e-16)
       )
-  }, striped = TRUE, width = "100%")
+  }, striped = TRUE, width = "100%", digits = 4)
   
   output$pred_table <- renderTable({
     newdata <- tibble(
@@ -1551,38 +1583,44 @@ server <- function(input, output, session) {
       scale_x_continuous(labels = dollar) +
       labs(
         title = paste("Predicted Wage vs.", input$pred_industry, "Distribution"),
+        subtitle = "Dashed line represents the predicted weekly wage",
         x = "Average weekly wage ($)",
-        y = "Number of counties"
+        y = "Number of counties",
+        caption = "Source: U.S. Bureau of Labor Statistics"
       ) +
       theme_bls()
   }, res = 96)
   
   output$lm_trend_plot <- renderPlot({
-    ggplot(test_data, aes(x = workers_per_estab, y = annual_avg_wkly_wage)) +
-      geom_point() +
-      geom_smooth(method = "lm") +
-      scale_y_continuous(labels = dollar) +
-      labs(
-        title = "Workplace Size vs. County Weekly Wage",
-        x = "Workers per establishment",
-        y = "Average weekly wage ($)"
-      ) +
-      theme_bls()
-  }, res = 96)
+      ggplot(test_data, aes(x = workers_per_estab, y = annual_avg_wkly_wage)) +
+        geom_point(alpha = 0.25, size = 1.5) +
+        geom_smooth(method = "lm") +
+        scale_y_continuous(labels = dollar) +
+        labs(
+          title = "Workplace Size vs. County Weekly Wage",
+          subtitle = "Unadjusted relationship across all six industries",
+          x = "Workers per establishment",
+          y = "Average weekly wage ($)",
+          caption = "Source: U.S. Bureau of Labor Statistics"
+        ) +
+        theme_bls()
+    }, res = 96)
   
-  output$lm_resid_plot <- renderPlot({
-    ggplot(my_lm_aug, aes(x = .fitted, y = .resid)) +
-      geom_point() +
-      geom_hline(yintercept = 0, linetype = "dashed") +
-      scale_x_continuous(labels = dollar) +
-      scale_y_continuous(labels = dollar) +
-      labs(
-        title = "Residuals vs. Fitted Values",
-        x = "Fitted weekly wage ($)",
-        y = "Residual ($)"
-      ) +
-      theme_bls()
-  }, res = 96)
+    output$lm_resid_plot <- renderPlot({
+      ggplot(my_lm_aug, aes(x = .fitted, y = .resid)) +
+        geom_point(alpha = 0.25, size = 1.5) +
+        geom_hline(yintercept = 0, linetype = "dashed") +
+        scale_x_continuous(labels = dollar) +
+        scale_y_continuous(labels = dollar) +
+        labs(
+          title = "Residuals vs. Fitted Values",
+          subtitle = "Assessing linear regression model assumptions",
+          x = "Fitted weekly wage ($)",
+          y = "Residual ($)",
+          caption = "Source: U.S. Bureau of Labor Statistics"
+        ) +
+        theme_bls()
+    }, res = 96)
 }
 
 # ==============================================================================
