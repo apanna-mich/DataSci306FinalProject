@@ -191,7 +191,7 @@ The regression model identifies associations rather than causal relationships. H
 
 ## Project Submission Links
 
-- **GitHub Repository:** https://github.com/apanna-mich/DataSci306FinalProject.git
+- **GitHub Repository:** https://github.com/apanna-mich/DataSci306FinalProject
 - **Video Presentation:** https://drive.google.com/file/d/1T_wpYzeoWXXVuXkeZCtkqG4X2TUTPlJB/view?usp=sharing
 - **Posit Connect Cloud Deployment (Extra Credit):** https://01a26255-eb30-c45c-6157-c440d8850e3d.share.connect.posit.cloud/
 
