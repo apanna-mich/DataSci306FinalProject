@@ -343,6 +343,19 @@ test_data <- qcew_analysis |>
     !is.na(annual_avg_wkly_wage)
   )
 
+employment_concentration <- test_data |>
+  group_by(industry_clean) |>
+  summarise(
+    pct_employment_above_median = 100 * 
+      sum(
+        annual_avg_emplvl[
+          annual_avg_wkly_wage > 
+            median(annual_avg_wkly_wage)
+        ]
+      ) / sum(annual_avg_emplvl),
+    .groups = "drop"
+  )
+
 # ANOVA: Compare weekly wages across industries
 my_test <- aov(
   annual_avg_wkly_wage ~ industry_clean,
@@ -438,7 +451,7 @@ ui <- dashboardPage(
         
         sliderInput(
           "min_emp",
-          "Minimum County Employment",
+          "Minimum County-Industry Employment",
           min = 50,
           max = 5000,
           value = 50,
@@ -786,13 +799,15 @@ ui <- dashboardPage(
             plotOutput("chart_1", height = 400),
             p(tags$b("Insight: "), 
               "Under the default nationwide selection, employment-weighted
-                wages are higher than median county wages across all six
-                industries. Information Tech Media has the largest percentage
-                gap (154.1%), followed by Finance Insurance (108.6%).
-                This suggests that employment may be concentrated in
-                higher-paying counties. Our national weighted wage estimates
-                are within 2.5% of official BLS US000 benchmarks across all
-                six industries.",
+              wages exceed median county wages in all six industries. Information
+              Tech Media has the largest gap (154.1%), followed by Finance
+              Insurance (108.6%). Approximately 93.2% of Information Tech Media
+              employment and 94.3% of Finance Insurance employment
+              are located in counties with average weekly wages above their
+              respective industry county medians. This is evidence that employment
+              is concentrated in higher-paying counties. Our national weighted wage
+              estimates are within 2.5% of official BLS US000 benchmarks
+              across all six industries.",
               style = "margin-top: 8px; color: #4a5568;") 
           ),
           box(
@@ -805,8 +820,11 @@ ui <- dashboardPage(
             p(
               "National comparisons use cleaned county data
               without the interactive employment or regional filters. 
-              Differences may reflect suppressed county records 
-              and geographic coverage."
+              Differences may arise because confidential county-level
+              records with disclosure code \"N\" are excluded from the
+              county dataset but remain represented in the official
+              BLS national aggregates. Differences in geographic 
+              coverage and rounding may also contribute."
             )
           )
         ),
@@ -1049,11 +1067,11 @@ server <- function(input, output, session) {
   # --- TAB 1 OUTPUTS (Overview & Data Audit) ---------------------------------
   output$kpi_overview_1 <- renderValueBox({
     # TODO: Replace with a real dataset count (e.g., comma(nrow(qcew_clean)))
-    valueBox(nrow(qcew_clean), "QCEW Clean Rows", color = "light-blue", width = NULL)
+    valueBox(nrow(qcew_clean), "Cleaned QCEW Records", color = "light-blue", width = NULL)
   })
   output$kpi_overview_2 <- renderValueBox({
     # TODO: Replace with a second dataset count (e.g., comma(nrow(ts_wide)))
-    valueBox(nrow(oews_msa_analysis), "OEWS Metro Clean Rows", color = "teal", width = NULL)
+    valueBox(nrow(oews_msa_analysis), "Metro Records (500+ Employees)", color = "teal", width = NULL)
   })
   output$kpi_overview_3 <- renderValueBox({
     # TODO: Replace with a third high-level KPI (e.g., number of industries, metros, or years)
@@ -1067,17 +1085,28 @@ server <- function(input, output, session) {
   
   output$missing_audit_table <- renderTable({
     audit_summary |>
-      filter(missing > 0) |>
-      group_by(dataset) |>
-      slice_max(missing_pct, n = 3, with_ties = FALSE) |>
-      ungroup() |>
+      filter(
+        variable %in% c(
+          "annual_avg_wkly_wage",
+          "annual_avg_emplvl",
+          "annual_avg_estabs",
+          "tot_emp",
+          "h_mean",
+          "h_median",
+          "a_mean",
+          "a_median",
+          "a_pct10",
+          "a_pct90",
+          "value"
+        )
+      ) |>
       transmute(
         Dataset = dataset,
         Variable = variable,
         Missing = missing,
-        `Missing (%)` = missing_pct
+        'Missing (%)' = missing_pct
       )
-  }, striped = TRUE, width = "100%")
+  }, striped = TRUE, width = "100%" )
   
   output$october_gaps_table <- renderTable({
     october_gaps |>
@@ -1158,7 +1187,7 @@ server <- function(input, output, session) {
     
     valueBox(
       comma(total_emp),
-      "Total Employment",
+      "Total Employment in Selected Industry",
       color = "light-blue",
       width = NULL
     )
@@ -1497,7 +1526,20 @@ server <- function(input, output, session) {
   
   # --- END STEP 7 -------------------------------------------------------------
   
-  output$kpi_r2    <- renderValueBox({ valueBox(percent(my_lm_glance$adj.r.squared, accuracy = 0.1), "Adjusted R² (from broom::glance)", color = "light-blue", width = NULL) })
+  output$kpi_r2    <- renderValueBox({ 
+    valueBox(
+      percent(my_lm_glance$r.squared, accuracy = 0.1),
+      paste0(
+        "R² | Adjusted R²: ",
+        percent(
+          my_lm_glance$adj.r.squared,
+          accuracy = 0.1
+        )
+      ),
+      color = "light-blue",
+      width = NULL
+    )
+  })
   output$kpi_n     <- renderValueBox({ valueBox(nobs(my_lm), "Model Sample Size (N)", color = "teal", width = NULL) })
   output$kpi_fstat <- renderValueBox({
     valueBox(
@@ -1562,7 +1604,7 @@ server <- function(input, output, session) {
       Value  = c(
         dollar(ci[1]),
         paste0(dollar(ci[2]), " to ", dollar(ci[3])),
-        paste0("Industry Mean: ", dollar(ind_avg))
+        paste0("Unweighted County Industry Mean: ", dollar(ind_avg))
       )
     )
   }, striped = TRUE, width = "100%")

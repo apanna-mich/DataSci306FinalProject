@@ -160,36 +160,36 @@ Planned visualizations:
 U.S. Bureau of Labor Statistics (BLS)
 https://www.bls.gov/
 
-##KHADEJA'S UPDATE
-What I completed:
-  - Connected the industry, geographic region, and minimum employment filters to reactive datasets.
-  - Implemented three dynamic KPI cards: total employment, employment-weighted weekly wage, and median county weekly wage.
-  - Completed the weighted vs. unweighted wage investigation, including the percentage gap across industries.
-  - Verified our national weighted wage calculations against the official BLS US000 benchmarks. All six industries were within     2.5% of the official values.
-- Completed all six interactive visualizations:
-- Boxplot — County wage distributions vs. employment-weighted wages.
-- Line chart — Wage growth vs. inflation, with an interactive year-range slider.
-- Histogram — County weekly wage distribution.
-- Bar chart — Employment-weighted weekly wages by industry.
-- Scatterplot — Workplace size vs. weekly wages, with a fitted regression line.
-- Lollipop chart — Metropolitan occupational pay premiums, with an interactive occupation dropdown.
-- Added written insights and interpretations for all six charts.
-- Tested all six visualizations and interactive filters successfully.
+## How to Run the Dashboard
 
-What still needs to be completed (for Tasni)
-- Tab 1 — Overview & Data Audit
-- Finalize the project title and introduction.
-- Implement the three Overview KPI cards.
-- Display the data cleaning and missing-value audit results.
-- Complete the engineered features table.
-- Most of the underlying calculations for these sections are already in your original code.
-- Tab 3 — Hypothesis Testing, Regression & Predictor
-  - Display the ANOVA results you already calculated, including the hypotheses, p-value, conclusion, and limitations.
-  - Fit a multiple linear regression model using lm(). I suggest predicting average weekly wages using log workplace size, industry, and geographic region.
-  - Display the fitted equation, coefficient table, R-squared, adjusted R-squared, and other required model statistics.
-  - Create regression diagnostic plots and interpret the results.
-  - Implement the interactive wage predictor using predict() with confidence intervals and a benchmark comparison.
-  - Add written interpretations and model limitations.
+Install the required R packages:
 
+```r
+install.packages(c(
+  "shiny", "shinydashboard", "tidyverse",
+  "lubridate", "scales", "broom",
+  "httr2", "readxl"
+))
+```
 
-Make sure to pull my latest changes before continuing. I stopped after completing the written insight for Chart 6, so I haven't made any additional changes to Tabs 1 or 3.
+Open the project in RStudio. The required CSV files are included in the `data/` folder. If the datasets need to be downloaded again, run `Rscript fetch_bls_data.R` from the project directory in the Terminal.
+
+To launch the dashboard, run:
+
+```r
+shiny::runApp()
+```
+
+## Key Findings
+
+- Employment-weighted weekly wages exceed median county wages across all six industries.
+- Information Tech Media has the largest weighted-versus-unweighted wage gap at 154.1%.
+- County-weighted national wage estimates are within 2.5% of official BLS national benchmarks.
+- Inflation outpaced wage growth during much of 2021–2022, while wage growth generally exceeded inflation again from late 2023 through 2025.
+- One-way ANOVA indicates significant differences in mean weekly wages across industries.
+- The multiple linear regression model explains approximately 38.1% of the variation in county-level weekly wages.
+
+## Model Limitations
+
+The regression model identifies associations rather than causal relationships. Heteroscedasticity, potential dependence between observations from the same county, omitted variables, and geographic cost-of-living differences limit the interpretation of the results.
+
