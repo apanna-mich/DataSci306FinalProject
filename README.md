@@ -63,7 +63,11 @@ The following derived features were created:
 - Log employment
 - Log workplace size
 - Geographic regions
+- Occupational wage spread ratios
+- Occupational wage gaps
+- Occupational pay skew
 - Metropolitan pay premiums
+- Year-over-year percentage changes
 
 ## Statistical Hypothesis Testing
 
@@ -103,12 +107,13 @@ may not be independent.
 ### Tab 2: Interactive Data Story and Charts
 
 Interactive filters:
-
+- Year range for wage growth and inflation
+- Occupation selection for metropolitan wage comparisons
 - Industry
 - Geographic region
 - Minimum county employment
 
-Planned visualizations:
+Implemented visualizations:
 
 1. Boxplot: County wage distribution and weighted wages
 2. Line chart: Wage growth vs. inflation over time
@@ -123,26 +128,6 @@ Planned visualizations:
 - Linear regression model
 - Model diagnostics
 - Interactive wage predictor
-
-## Project Progress
-
-- [x] Download BLS datasets
-- [x] Download national benchmarks
-- [x] Step 1A: Load datasets
-- [x] Step 1B: Data cleaning and auditing
-- [x] Feature engineering
-- [x] Step 2: Statistical hypothesis testing
-- [x] Step 3: Overview UI
-- [x] Step 4A: Interactive sidebar filter UI
-- [x] Step 4B: Visualizations
-- [x] Step 5: Regression and predictor UI
-- [x] Step 6: Server implementation
-- [x] Weighted vs. unweighted wage investigation
-- [x] Step 7: Linear regression and live predictor
-- [ ] Written insights and interpretations
-- [ ] Final dashboard testing
-- [ ] Posit Connect Cloud deployment
-- [ ] Video presentation
 
 ## Tools and Technologies
 
@@ -182,14 +167,41 @@ shiny::runApp()
 
 ## Key Findings
 
-- Employment-weighted weekly wages exceed median county wages across all six industries.
-- Information Tech Media has the largest weighted-versus-unweighted wage gap at 154.1%.
-- County-weighted national wage estimates are within 2.5% of official BLS national benchmarks.
-- Inflation outpaced wage growth during much of 2021–2022, while wage growth generally exceeded inflation again from late 2023 through 2025.
-- One-way ANOVA indicates significant differences in mean weekly wages across industries.
-- The multiple linear regression model explains approximately 38.1% of the variation in county-level weekly wages.
-
+- Under the default nationwide selection, employment-weighted
+  weekly wages exceed median county wages across all six industries.
+- Information Tech Media has the largest weighted-versus-unweighted
+  wage gap at 154.1%.
+- Approximately 93.2% of Information Tech Media employment and
+  94.3% of Finance Insurance employment are concentrated in counties
+  with wages above their respective industry county medians.
+- County-weighted national wage estimates are within 2.5% of
+  official BLS national benchmarks.
+- Inflation outpaced wage growth during much of 2021–2022,
+  while wage growth generally exceeded inflation again from
+  late 2023 through 2025.
+- One-way ANOVA indicates significant differences in mean weekly
+  wages across industries under standard ANOVA assumptions.
+- The multiple linear regression model has an adjusted R-squared
+  of approximately 38.1%.
 ## Model Limitations
 
 The regression model identifies associations rather than causal relationships. Heteroscedasticity, potential dependence between observations from the same county, omitted variables, and geographic cost-of-living differences limit the interpretation of the results.
 
+
+
+## Project Submission Links
+
+- **GitHub Repository:** INSERT LINK
+- **Video Presentation:** INSERT LINK
+- **Posit Connect Cloud Deployment (Extra Credit):** INSERT LINK
+
+## Reproducibility
+
+The project includes the original data acquisition script,
+all required CSV datasets, and an `renv.lock` file documenting
+the R package dependencies used to develop the dashboard.
+
+To restore the recorded package environment, run:
+
+    install.packages("renv")
+    renv::restore()
